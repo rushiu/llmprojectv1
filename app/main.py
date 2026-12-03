@@ -4,7 +4,6 @@ import en_core_web_sm
 import gradio
 
 app = FastAPI()
-nlp = spacy.load("en_core_web_sm")
 nlp = en_core_web_sm.load()
 
 @app.get("/")
@@ -15,6 +14,8 @@ async def root():
 def process_text(user_text: str) -> str:
     doc = nlp(user_text.strip("\n"))
     ner_str = ""
+    if not doc.ents or not len(doc.ents):
+        ner_str = "Found 0 entities"
     for ent in doc.ents:
         ner_str += ent.text + " - " + ent.label_ + "\n"
 
