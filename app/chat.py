@@ -8,7 +8,10 @@ from pathlib import Path
 import anthropic
 import gradio
 import httpx
-from dotenv import dotenv_values
+from dotenv import load_dotenv
+
+# Makes ANTHROPIC_API_KEY available to the Anthropic client.
+load_dotenv(Path(__file__).parent.parent / ".env")
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
 
@@ -25,9 +28,6 @@ CLAUDE_MODELS = [
     ("Claude Opus 5.6", "claude-opus-5-6"),
 ]
 CLAUDE_MODEL_IDS = {model_id for _, model_id in CLAUDE_MODELS}
-
-ENV_FILE = Path(__file__).parent.parent / ".env"
-PLACEHOLDER_KEY = "your-api-key-here"
 
 ERROR_PREFIX = "⚠️ "
 
@@ -110,26 +110,7 @@ def chat_ollama(messages: list[dict], model: str) -> Iterator[str]:
         yield f"{ERROR_PREFIX}Ollama request failed: {e}"
 
 
-def claude_api_key() -> str | None:
-    """The API key from the environment or .env, or None if it isn't set up.
-
-    Read on every message, so a key added to .env works without a restart.
-    """
-    key = os.environ.get("ANTHROPIC_API_KEY") or dotenv_values(ENV_FILE).get(
-        "ANTHROPIC_API_KEY"
-    )
-    return None if key == PLACEHOLDER_KEY else key or None
-
-
 def chat_claude(messages: list[dict], model: str) -> Iterator[str]:
-    api_key = claude_api_key()
-    if api_key is None:
-        yield (
-            f"{ERROR_PREFIX}Claude needs an API key. Set `ANTHROPIC_API_KEY` in the "
-            "`.env` file in the project folder, then try again."
-        )
-        return
-
     options = {}
     if model != "claude-haiku-5-5":  # Haiku has no server-side fallback
         # If a safety classifier declines, retry on the model Anthropic recommends.
@@ -140,7 +121,7 @@ def chat_claude(messages: list[dict], model: str) -> Iterator[str]:
 
     reply = ""
     try:
-        with anthropic.Anthropic(api_key=api_key) as client:
+        with anthropic.Anthropic() as client:
             with client.beta.messages.stream(
                 model=model,
                 max_tokens=10000,
